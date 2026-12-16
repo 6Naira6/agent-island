@@ -1,5 +1,9 @@
 # Agent Island
 
+<p align="center">
+  <img src="Icon/AppIcon.png" alt="Agent Island app icon" width="180">
+</p>
+
 Agent Island is a lightweight macOS menu-bar app that places a Dynamic Island-style panel around a MacBook notch. It can display live replies from supported coding-agent tools, let you switch between recent chats, send a prompt with voice input, and summarize local usage data.
 
 The app is designed for Apple-silicon Macs with a built-in notch. It can also run on other supported Macs, though the panel will not surround a notch.
