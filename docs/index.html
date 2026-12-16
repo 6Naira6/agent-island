@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Island: a Dynamic Island for your AI coding agents</title>
+<meta name="description" content="A macOS menu-bar app that turns the MacBook notch into a Dynamic Island for Claude Code, Codex, Antigravity and GitHub Copilot. Live output, voice replies and token usage, all local.">
+<meta property="og:title" content="Agent Island">
+<meta property="og:description" content="Your MacBook notch, streaming what your AI coding agents are writing right now.">
+<meta property="og:image" content="icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  :root{
+    --bg:#07070b; --bg2:#0e0e16; --card:#12121c; --line:#22222f; --text:#ececf3; --dim:#9a9aae; --faint:#6a6a7e;
+    --claude:#d97857; --codex:#6ba8ff; --anti:#5cdb9e; --copilot:#bd94ff; --accent:#8f7bff;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  a{color:inherit}
+  code{font-family:var(--mono);font-size:.88em;background:#1a1a26;border:1px solid var(--line);padding:.1em .4em;border-radius:6px}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+
+  /* nav */
+  nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:rgba(7,7,11,.72);border-bottom:1px solid rgba(255,255,255,.05)}
+  nav .wrap{display:flex;align-items:center;gap:28px;height:60px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:650;text-decoration:none;letter-spacing:-.01em}
+  .brand img{width:28px;height:28px;border-radius:7px}
+  nav .links{display:flex;gap:22px;margin-left:auto;font-size:14px}
+  nav .links a{color:var(--dim);text-decoration:none}
+  nav .links a:hover{color:var(--text)}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:999px;font-weight:600;font-size:15px;text-decoration:none;transition:transform .15s,background .15s,border-color .15s}
+  .btn:hover{transform:translateY(-1px)}
+  .btn.primary{background:var(--text);color:#0b0b10}
+  .btn.ghost{border:1px solid #2e2e3e;color:var(--text)}
+  .btn.ghost:hover{border-color:#4a4a60}
+  .btn.small{padding:7px 14px;font-size:13px}
+  .btn svg{width:18px;height:18px}
+
+  /* hero */
+  .hero{position:relative;padding:72px 0 40px;text-align:center}
+  .hero::before{content:"";position:absolute;inset:-200px 0 auto;height:700px;background:
+    radial-gradient(600px 300px at 30% 30%,rgba(217,120,87,.16),transparent 70%),
+    radial-gradient(600px 300px at 70% 25%,rgba(107,168,255,.14),transparent 70%),
+    radial-gradient(500px 260px at 50% 60%,rgba(143,123,255,.14),transparent 70%);pointer-events:none;z-index:-1}
+  .pill-tag{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:rgba(255,255,255,.02)}
+  .pill-tag .dot{width:7px;height:7px;border-radius:50%;background:var(--anti);box-shadow:0 0 8px var(--anti)}
+  h1{font-size:clamp(40px,6.4vw,72px);line-height:1.04;letter-spacing:-.035em;font-weight:750;margin:22px auto 18px;max-width:900px}
+  h1 .grad{background:linear-gradient(90deg,var(--claude),var(--copilot) 45%,var(--codex) 75%,var(--anti));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lead{font-size:19px;color:var(--dim);max-width:680px;margin:0 auto}
+  .cta{display:flex;gap:12px;justify-content:center;margin-top:30px;flex-wrap:wrap}
+  .agents-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:28px}
+  .chip{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--dim);padding:6px 12px;border-radius:999px;background:var(--bg2);border:1px solid var(--line)}
+  .chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+
+  /* mac mockup */
+  .stage{margin:56px auto 0;max-width:920px;position:relative}
+  .screen{position:relative;border-radius:22px 22px 0 0;border:10px solid #1c1c22;border-bottom:none;background:linear-gradient(160deg,#2a2150 0%,#1a2140 40%,#14273a 70%,#1d1830 100%);height:440px;overflow:hidden;box-shadow:0 40px 120px rgba(0,0,0,.6),0 0 0 1px #2a2a33}
+  .screen::after{content:"";position:absolute;inset:0;background:radial-gradient(500px 260px at 80% 90%,rgba(92,219,158,.12),transparent 70%),radial-gradient(400px 260px at 15% 80%,rgba(217,120,87,.14),transparent 70%)}
+  .menubar{position:relative;z-index:2;height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:12.5px;color:rgba(255,255,255,.9);background:rgba(0,0,0,.18)}
+  .menubar .l{display:flex;gap:16px;font-weight:500}
+  .menubar .r{display:flex;gap:14px;align-items:center}
+  .base{height:16px;margin:0 auto;width:calc(100% + 80px);margin-left:-40px;background:linear-gradient(#cfd0d6,#9a9ba3);border-radius:0 0 16px 16px;position:relative}
+  .base::after{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);width:120px;height:6px;background:#8a8b93;border-radius:0 0 8px 8px}
+
+  /* the island */
+  .island{text-align:left;position:absolute;z-index:3;top:0;left:50%;transform:translateX(-50%);width:560px;max-width:calc(100% - 24px);background:#000;color:#fff;border-radius:0 0 30px 30px;padding:0 18px 14px;box-shadow:0 18px 50px rgba(0,0,0,.55);font-size:13px;transition:height .4s}
+  .island::before,.island::after{content:"";position:absolute;top:0;width:14px;height:14px;background:radial-gradient(circle at 0 100%,transparent 13.5px,#000 14px)}
+  .island::before{left:-14px;transform:scaleX(-1)}
+  .island::after{right:-14px;background:radial-gradient(circle at 100% 100%,transparent 13.5px,#000 14px)}
+  .island::before{background:radial-gradient(circle at 100% 100%,transparent 13.5px,#000 14px);transform:scaleX(-1)}
+  .ih{display:flex;align-items:center;height:32px;gap:10px}
+  .modes{display:flex;gap:4px}
+  .modes span{width:22px;height:22px;display:grid;place-items:center;border-radius:7px;color:#666;font-size:12px;transition:.25s}
+  .modes span.on{background:rgba(255,255,255,.12)}
+  .notch-gap{flex:1}
+  .status{white-space:nowrap;display:flex;align-items:center;gap:7px;font-size:12px;color:#bbb}
+  .status .d{width:7px;height:7px;border-radius:50%}
+  .ib{padding-top:6px}
+  .title{display:flex;align-items:center;gap:6px;font-size:12px;color:#8c8c99;margin-bottom:6px}
+  .title b{color:#ddd;font-weight:600}
+  .prompt{font-size:12.5px;color:#9a9aa8;margin-bottom:8px;padding-left:9px;border-left:2px solid #333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tool{font-family:var(--mono);font-size:11.5px;color:#888;margin-bottom:6px;min-height:16px}
+  .out{font-size:13.5px;line-height:1.55;color:#f1f1f5;min-height:88px}
+  .out .caret{display:inline-block;width:7px;height:14px;background:#fff;vertical-align:-2px;margin-left:1px;animation:blink 1s steps(1) infinite}
+  .out pre{font-family:var(--mono);font-size:11.5px;background:#111118;border:1px solid #23232e;border-radius:8px;padding:8px 10px;margin-top:6px;color:#d6d6e0;white-space:pre-wrap}
+  .ifoot{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+  .ifoot span{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#1b1b22;color:#ccc;font-size:12px}
+  .ifoot .mic{background:#fff;color:#000}
+  @keyframes blink{50%{opacity:0}}
+
+  /* sections */
+  section{padding:96px 0}
+  .eyebrow{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:650}
+  h2{font-size:clamp(30px,4vw,44px);letter-spacing:-.025em;line-height:1.1;margin:10px 0 14px;font-weight:720}
+  .sub{color:var(--dim);max-width:640px;font-size:17px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:44px}
+  .card{background:linear-gradient(180deg,var(--card),#0d0d15);border:1px solid var(--line);border-radius:18px;padding:24px;transition:border-color .2s,transform .2s}
+  .card:hover{border-color:#33334a;transform:translateY(-2px)}
+  .card .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;margin-bottom:16px;font-size:18px;background:#1b1b28;border:1px solid #2a2a3a}
+  .card h3{font-size:17px;margin-bottom:6px;letter-spacing:-.01em}
+  .card p{color:var(--dim);font-size:14.5px}
+
+  /* agents table */
+  .tbl{margin-top:40px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--card)}
+  table{width:100%;border-collapse:collapse;font-size:14.5px}
+  th,td{text-align:left;padding:15px 18px;border-bottom:1px solid var(--line)}
+  th{color:var(--faint);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;background:#0f0f18}
+  tr:last-child td{border-bottom:none}
+  td:first-child{font-weight:600;white-space:nowrap}
+  td .sw{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:9px}
+  .yes{color:var(--anti)}
+  td small{display:block;color:var(--faint);font-size:12.5px;font-family:var(--mono)}
+
+  /* usage */
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
+  .usage{background:#000;border-radius:26px;padding:22px 18px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 0 1px #1d1d26}
+  .u{text-align:center;font-size:11.5px;color:#aaa}
+  .u b{display:block;color:#fff;font-size:12.5px;margin-bottom:8px}
+  .u svg{width:70px;height:70px;display:block;margin:0 auto 8px}
+  .u .bar{height:4px;background:#222;border-radius:3px;margin:6px 4px 2px;overflow:hidden}
+  .u .bar i{display:block;height:100%;border-radius:3px}
+  .u .lbl{display:flex;justify-content:space-between;padding:0 4px;font-size:10.5px;color:#888}
+  ul.ticks{list-style:none;margin-top:22px}
+  ul.ticks li{padding:7px 0 7px 28px;position:relative;color:var(--dim)}
+  ul.ticks li::before{content:"✓";position:absolute;left:0;color:var(--anti);font-weight:700}
+  ul.ticks b{color:var(--text);font-weight:600}
+
+  /* install */
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+  .step .n{width:28px;height:28px;border-radius:50%;background:var(--text);color:#000;display:grid;place-items:center;font-weight:700;font-size:13px;margin-bottom:14px}
+  .step h3{font-size:16px;margin-bottom:6px}
+  .step p{color:var(--dim);font-size:14px}
+  .term{margin-top:12px;background:#08080d;border:1px solid var(--line);border-radius:12px;font-family:var(--mono);font-size:12.5px;padding:12px 64px 12px 14px;position:relative;color:#d8d8e4;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+  .term .c{color:var(--faint)}
+  .copy{position:absolute;top:8px;right:8px;font:600 11px -apple-system,sans-serif;background:#1d1d2a;border:1px solid #2c2c3c;color:var(--dim);border-radius:7px;padding:4px 8px;cursor:pointer}
+  .copy:hover{color:var(--text)}
+  .req{margin-top:22px;color:var(--faint);font-size:14px}
+  details{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+  details summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between}
+  details summary::after{content:"+";color:var(--dim);font-size:20px;line-height:1}
+  details[open] summary::after{content:"–"}
+  details p,details .term{margin-top:12px}
+  details p{color:var(--dim);font-size:14.5px}
+
+  /* how */
+  .flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:14px;align-items:center;margin-top:44px}
+  .flow .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;min-height:140px}
+  .flow .box h4{font-size:15px;margin-bottom:8px}
+  .flow .box p{font-size:13.5px;color:var(--dim)}
+  .flow .arr{color:var(--faint);font-size:22px}
+  .paths{margin-top:16px;font-family:var(--mono);font-size:12px;color:var(--faint);line-height:1.9}
+
+  /* privacy */
+  .privacy{background:radial-gradient(700px 300px at 50% 0%,rgba(92,219,158,.08),transparent 70%),var(--bg2);border:1px solid var(--line);border-radius:28px;padding:56px;text-align:center}
+  .privacy .sub{margin:0 auto}
+  .pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:34px;text-align:left}
+  .pgrid div{background:rgba(255,255,255,.02);border:1px solid var(--line);border-radius:14px;padding:16px;font-size:14px;color:var(--dim)}
+  .pgrid b{display:block;color:var(--text);margin-bottom:4px;font-size:15px}
+
+  .limits{columns:2;column-gap:32px;margin-top:30px}
+  .limits li{break-inside:avoid;margin:0 0 14px 18px;color:var(--dim);font-size:14.5px}
+  .limits b{color:var(--text)}
+
+  footer{border-top:1px solid var(--line);padding:36px 0 50px;color:var(--faint);font-size:14px}
+  footer .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+  footer a{color:var(--dim)}
+
+  .reveal{opacity:0;transform:translateY(16px);transition:opacity .7s,transform .7s}
+  .reveal.in{opacity:1;transform:none}
+
+  @media (max-width:860px){
+    nav .links{display:none}
+    .grid,.steps{grid-template-columns:1fr}
+    .split{grid-template-columns:1fr}
+    .flow{grid-template-columns:1fr}.flow .arr{transform:rotate(90deg);justify-self:center}
+    .pgrid{grid-template-columns:1fr 1fr}
+    .limits{columns:1}
+    .privacy{padding:36px 22px}
+    .screen{height:330px}.menubar .l span:not(:first-child){display:none}.island{padding:0 12px 12px}.out{min-height:70px}
+    .usage{grid-template-columns:repeat(2,1fr);row-gap:22px}
+    table{font-size:13px} th,td{padding:12px}
+    .tbl{overflow-x:auto}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="icon.png" alt="">Agent Island</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#agents">Agents</a>
+      <a href="#usage">Usage</a>
+      <a href="#install">Install</a>
+      <a href="#how">How it works</a>
+    </div>
+    <a class="btn ghost small" href="https://github.com/6Naira6/agent-island">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      GitHub
+    </a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="pill-tag"><span class="dot"></span> Free and open source · macOS 13+ · Apple silicon</span>
+    <h1>Your notch, streaming your <span class="grad">AI coding agents</span>.</h1>
+    <p class="lead">Agent Island turns the MacBook notch into a Dynamic Island that shows what Claude Code, Codex, Antigravity or GitHub Copilot is writing right now. Talk back with your voice, switch chats, and keep an eye on token usage without leaving what you're doing.</p>
+    <div class="cta">
+      <a class="btn primary" href="#install">Get started</a>
+      <a class="btn ghost" href="https://github.com/6Naira6/agent-island">View on GitHub →</a>
+    </div>
+    <div class="agents-row">
+      <span class="chip"><i style="background:var(--claude)"></i>Claude Code</span>
+      <span class="chip"><i style="background:var(--codex)"></i>Codex</span>
+      <span class="chip"><i style="background:var(--anti)"></i>Antigravity</span>
+      <span class="chip"><i style="background:var(--copilot)"></i>GitHub Copilot</span>
+    </div>
+
+    <div class="stage">
+      <div class="screen">
+        <div class="menubar">
+          <div class="l"><span style="font-weight:700">Finder</span><span>File</span><span>Edit</span><span>View</span></div>
+          <div class="r"><span>✦</span><span>Wi‑Fi</span><span id="clock">9:41</span></div>
+        </div>
+        <div class="island" id="island" aria-label="Animated demo of the island">
+          <div class="ih">
+            <div class="modes" id="modes">
+              <span data-a="claude">✻</span><span data-a="codex">&lt;/&gt;</span><span data-a="anti">⚛</span><span data-a="copilot">✈</span><span>◔</span>
+            </div>
+            <div class="notch-gap"></div>
+            <div class="status"><span class="d" id="sdot"></span><span id="slabel">Claude · writing</span></div>
+          </div>
+          <div class="ib">
+            <div class="title"><span id="tname">✻</span><b id="ttitle">Fix login redirect</b><span>▾</span></div>
+            <div class="prompt" id="prompt">why does the login page loop back to itself?</div>
+            <div class="tool" id="tool"></div>
+            <div class="out" id="out"></div>
+            <div class="ifoot"><span>+</span><span class="mic">🎙</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="base"></div>
+    </div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Features</div>
+      <h2>Everything your agent is doing, at a glance.</h2>
+      <p class="sub">The island sits around the notch, out of the way, and only takes clicks when you point at it. Everything else on your screen works as usual.</p>
+    </div>
+    <div class="grid">
+      <div class="card reveal"><div class="ic">⚡</div><h3>Live output</h3><p>Replies stream in as they're written, with Markdown, tables and code blocks (language label, syntax colours, Copy button).</p></div>
+      <div class="card reveal"><div class="ic">🎙</div><h3>Talk back by voice</h3><p>Click the mic, speak, send. Your words go to the chat on screen and the answer streams back into the island. Pauses don't lose words.</p></div>
+      <div class="card reveal"><div class="ic">➕</div><h3>One-tap "more"</h3><p>After a voice answer, <b>+</b> sends <code>more</code> to the same chat so the agent keeps going on the topic.</p></div>
+      <div class="card reveal"><div class="ic">🔀</div><h3>Follows the active chat</h3><p>Jumps to the chat with the latest activity and stays put while it's replying. Click the chat name to pin any recent chat.</p></div>
+      <div class="card reveal"><div class="ic">◔</div><h3>Usage at a glance</h3><p>Today's tokens for all four agents as donut charts, plus Claude and Codex 5-hour and weekly limits.</p></div>
+      <div class="card reveal"><div class="ic">🙈</div><h3>Hidden in screen shares</h3><p>The island is left out of screen sharing and screenshots by default, so your chats stay off the call.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="agents" style="padding-top:20px">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Agents</div>
+      <h2>Four agents, one island.</h2>
+      <p class="sub">Switch between them with the icons in the island's left ear, or with ⌘1 to ⌘5 from the menu-bar menu.</p>
+    </div>
+    <div class="tbl reveal">
+      <table>
+        <thead><tr><th>Agent</th><th>Live output</th><th>Switch chats</th><th>Voice and "more"</th><th>Usage view</th></tr></thead>
+        <tbody>
+          <tr><td><span class="sw" style="background:var(--claude)"></span>Claude Code</td><td class="yes">✓</td><td class="yes">✓</td><td><span class="yes">✓</span><small>claude -p --resume</small></td><td>Tokens + 5h and weekly limits</td></tr>
+          <tr><td><span class="sw" style="background:var(--codex)"></span>Codex</td><td class="yes">✓</td><td class="yes">✓</td><td><span class="yes">✓</span><small>codex exec resume</small></td><td>Tokens + 5h and weekly limits</td></tr>
+          <tr><td><span class="sw" style="background:var(--copilot)"></span>GitHub Copilot</td><td class="yes">✓</td><td class="yes">✓</td><td><span class="yes">✓</span><small>copilot -p … --resume</small></td><td>Tokens + request count</td></tr>
+          <tr><td><span class="sw" style="background:var(--anti)"></span>Antigravity</td><td class="yes">✓</td><td class="yes">✓</td><td><span class="yes">✓</span><small>while the app is open</small></td><td>Tokens</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="usage" style="padding-top:20px">
+  <div class="wrap split">
+    <div class="reveal">
+      <div class="eyebrow">Usage</div>
+      <h2>Know where your tokens go.</h2>
+      <p class="sub">Switch the island to Usage to see today's tokens for every agent side by side.</p>
+      <ul class="ticks">
+        <li><b>Output, fresh input and cached</b> tokens as a donut for each agent</li>
+        <li><b>Each agent's share</b> of everything you used today</li>
+        <li><b>Claude and Codex plan limits</b>: 5-hour and weekly bars</li>
+        <li><b>Copilot request count</b> for the day</li>
+        <li><b>No extra cost.</b> It's all read from logs already on your Mac.</li>
+      </ul>
+    </div>
+    <div class="usage reveal" id="usageDemo"></div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Install</div>
+      <h2>Build it in under a minute.</h2>
+      <p class="sub">Agent Island is built from source with Apple's own command-line tools. No Xcode project and no dependencies.</p>
+    </div>
+    <div class="steps">
+      <div class="step reveal"><div class="n">1</div><h3>Get the tools</h3><p>Install the Xcode Command Line Tools if you don't have them.</p><div class="term"><button class="copy">Copy</button>xcode-select --install</div></div>
+      <div class="step reveal"><div class="n">2</div><h3>Clone the repo</h3><p>Download the source.</p><div class="term"><button class="copy">Copy</button>git clone https://github.com/6Naira6/agent-island
+cd agent-island</div></div>
+      <div class="step reveal"><div class="n">3</div><h3>Build and install</h3><p>Builds the app, copies it to Applications and opens it.</p><div class="term"><button class="copy">Copy</button>./build.sh install</div></div>
+    </div>
+    <p class="req reveal">Needs an Apple-silicon Mac with macOS 13 or later. The app has no Dock icon: look for ✦ in the menu bar and the island around the notch. On first mic use, macOS asks for Microphone and Speech Recognition permission.</p>
+
+    <details class="reveal">
+      <summary>Optional: show Claude's 5-hour and weekly limits</summary>
+      <p>Claude Code only shares plan limits through its status line. A tiny script in the repo saves them for the island. It runs locally and costs no tokens.</p>
+      <div class="term"><button class="copy">Copy</button>mkdir -p ~/.claude/island
+cp scripts/claude-statusline.sh ~/.claude/island/statusline.sh</div>
+      <p>Then add this to <code>~/.claude/settings.json</code> (it replaces any status line you already have):</p>
+      <div class="term"><button class="copy">Copy</button>{ "statusLine": { "type": "command", "command": "~/.claude/island/statusline.sh" } }</div>
+    </details>
+    <details class="reveal">
+      <summary>Open, close and hide</summary>
+      <p><b>Open:</b> launch Agent Island from Applications or Spotlight. <b>Quit:</b> menu-bar ✦ → Quit Agent Island. <b>Expand or collapse:</b> click the island. <b>Hide:</b> menu → Hide / Show Island. <b>Show in screen shares:</b> menu → Show in Screen Sharing.</p>
+    </details>
+  </div>
+</section>
+
+<section id="how" style="padding-top:20px">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">How it works</div>
+      <h2>No API keys. No servers. Just your logs.</h2>
+      <p class="sub">Every agent already writes its chats to disk. Agent Island reads them, and to talk back it uses the agent's own tools.</p>
+    </div>
+    <div class="flow reveal">
+      <div class="box"><h4>1 · Agents write logs</h4><p>Claude, Codex and Copilot write JSONL files. Antigravity writes SQLite databases.</p></div>
+      <div class="arr">→</div>
+      <div class="box"><h4>2 · The island reads them</h4><p>It checks the log files 4 times a second and turns new entries into prompt, status and reply.</p></div>
+      <div class="arr">→</div>
+      <div class="box"><h4>3 · You talk back</h4><p>Voice prompts resume the chat with the agent's own CLI in the background. The reply lands in the log, so the island shows it.</p></div>
+    </div>
+    <div class="paths reveal">
+      ~/.claude/projects/&lt;project&gt;/&lt;session&gt;.jsonl<br>
+      ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl<br>
+      ~/.copilot/session-state/&lt;session&gt;/events.jsonl<br>
+      ~/.gemini/antigravity/conversations/&lt;id&gt;.db
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:20px">
+  <div class="wrap">
+    <div class="privacy reveal">
+      <div class="eyebrow">Privacy</div>
+      <h2>Your chats never leave your Mac.</h2>
+      <p class="sub">Agent Island has no account, no analytics and no network calls of its own. The only time it talks to anything is to pass your prompt to an agent on your own machine.</p>
+      <div class="pgrid">
+        <div><b>Local only</b>Reads files already on your Mac.</div>
+        <div><b>No keys</b>Stores no API keys or tokens.</div>
+        <div><b>No extra cost</b>Watching uses zero tokens.</div>
+        <div><b>On-device voice</b>Uses macOS speech recognition, on-device where your Mac supports it.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:20px">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Good to know</div>
+      <h2>Known limitations</h2>
+    </div>
+    <ul class="limits reveal">
+      <li><b>Antigravity voice needs the Antigravity app open.</b> It uses the app's local, undocumented API, so an update could break it.</li>
+      <li><b>Background replies can't approve tools.</b> Anything that needs a permission prompt is refused.</li>
+      <li><b>Voice replies don't appear in an already-open app window</b> until you reopen that chat.</li>
+      <li><b>Claude limits</b> update only when <code>claude</code> runs in a terminal.</li>
+      <li><b>No Copilot or Antigravity quota bars.</b> Neither app saves your quota to disk.</li>
+      <li><b>Token donuts count this Mac only.</b> Plan limits are account-wide.</li>
+      <li><b>Screen-share hiding</b> works in most apps, but some newer capture methods may still show the island.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div style="display:flex;align-items:center;gap:10px"><img src="icon.png" alt="" style="width:22px;height:22px;border-radius:6px"> Agent Island</div>
+    <div>Not affiliated with Anthropic, OpenAI, Google or GitHub. · <a href="https://github.com/6Naira6/agent-island">Source on GitHub</a></div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const C = {claude:'#d97857', codex:'#6ba8ff', anti:'#5cdb9e', copilot:'#bd94ff'};
+  const scenes = [
+    {a:'claude', name:'Claude', icon:'✻', title:'Fix login redirect', prompt:'why does the login page loop back to itself?',
+     tools:['Reading src/auth/middleware.ts','Searching for "redirect("'],
+     text:'The middleware sends every request without a session to <code>/login</code>, including <code>/login</code> itself. Skip the check for public routes:',
+     code:'if (PUBLIC.includes(req.path)) return next();'},
+    {a:'codex', name:'Codex', icon:'</>', title:'Add CSV export', prompt:'add an export button for the reports table',
+     tools:['Running npm test','Editing ReportsTable.tsx'],
+     text:'Added an <b>Export CSV</b> button above the table. It uses the rows already filtered on screen, so the file matches what you see. All 42 tests pass.'},
+    {a:'anti', name:'Antigravity', icon:'⚛', title:'Speed up image loading', prompt:'the gallery is slow on mobile, can you fix it?',
+     tools:['Reading components/Gallery.vue'],
+     text:'Images were loading at full size. I switched to <code>srcset</code> with three widths and added <code>loading="lazy"</code>. The first screen now loads about 4× less data.'},
+    {a:'copilot', name:'Copilot', icon:'✈', title:'Write release notes', prompt:'summarise what changed since v1.2',
+     tools:['Running git log v1.2..HEAD'],
+     text:'<b>v1.3</b>: dark mode, faster search, and a fix for the crash when opening empty projects. 18 commits from 4 people.'}
+  ];
+  const $ = id => document.getElementById(id);
+  const modes = [...document.querySelectorAll('#modes span')];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const setStatus = (s, word) => { $('sdot').style.background = C[s.a]; $('sdot').style.boxShadow = '0 0 8px '+C[s.a]; $('slabel').textContent = s.name+' · '+word; };
+
+  async function play(s){
+    modes.forEach(m => { const on = m.dataset.a === s.a; m.classList.toggle('on', on); m.style.color = on ? C[s.a] : '#666'; });
+    $('tname').textContent = s.icon; $('tname').style.color = C[s.a];
+    $('ttitle').textContent = s.title; $('prompt').textContent = s.prompt;
+    $('out').innerHTML = ''; $('tool').textContent = '';
+    if (reduce){ setStatus(s,'done'); $('out').innerHTML = s.text + (s.code?'<pre>'+s.code+'</pre>':''); return sleep(4000); }
+    setStatus(s,'thinking'); await sleep(700);
+    for (const t of s.tools){ setStatus(s,'working'); $('tool').textContent = '› '+t; await sleep(900); }
+    $('tool').textContent = ''; setStatus(s,'writing');
+    // type the HTML, skipping over tags
+    const html = s.text; let i = 0;
+    while (i < html.length){
+      if (html[i] === '<'){ i = html.indexOf('>', i) + 1; } else { i += 1 + Math.floor(Math.random()*3); }
+      $('out').innerHTML = html.slice(0, i) + '<span class="caret"></span>';
+      await sleep(22);
+    }
+    if (s.code){ $('out').innerHTML = html + '<pre></pre><span class="caret"></span>'; const pre = $('out').querySelector('pre');
+      for (let j=1;j<=s.code.length;j+=2){ pre.textContent = s.code.slice(0,j); await sleep(18); } }
+    $('out').innerHTML = html + (s.code?'<pre>'+s.code.replace(/</g,'&lt;')+'</pre>':'');
+    setStatus(s,'done'); await sleep(2600);
+  }
+  (async () => { let k = 0; for(;;){ await play(scenes[k++ % scenes.length]); } })();
+
+  // clock
+  const tick = () => { const d = new Date(); $('clock').textContent = d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); };
+  tick(); setInterval(tick, 30000);
+
+  // usage demo
+  const U = [
+    {n:'Claude', c:'#d97857', share:46, parts:[18,30,52], lim:[['5h',38],['Week',61]]},
+    {n:'Codex', c:'#6ba8ff', share:31, parts:[22,28,50], lim:[['5h',12],['Week',27]]},
+    {n:'Antigravity', c:'#5cdb9e', share:9, parts:[14,26,60], foot:'7 responses'},
+    {n:'Copilot', c:'#bd94ff', share:14, parts:[6,22,72], foot:'12 requests'}
+  ];
+  const shade = (hex, a) => hex + Math.round(a*255).toString(16).padStart(2,'0');
+  $('usageDemo').innerHTML = U.map(u => {
+    let off = 0; const r = 28, L = 2*Math.PI*r;
+    const arcs = u.parts.map((p,i) => { const len = L*p/100; const s = `<circle cx="35" cy="35" r="${r}" fill="none" stroke="${shade(u.c,[1,.6,.28][i])}" stroke-width="8" stroke-dasharray="${len-1.5} ${L}" stroke-dashoffset="${-off}" transform="rotate(-90 35 35)"/>`; off += len; return s; }).join('');
+    const extra = u.lim ? u.lim.map(([k,v]) => `<div class="lbl"><span>${k}</span><span>${v}%</span></div><div class="bar"><i style="width:${v}%;background:${u.c}"></i></div>`).join('') : `<div style="margin-top:8px;color:#888">${u.foot}</div>`;
+    return `<div class="u"><b style="color:${u.c}">${u.n}</b><svg viewBox="0 0 70 70">${arcs}<text x="35" y="39" text-anchor="middle" fill="#fff" font-size="12" font-weight="600" font-family="-apple-system,sans-serif">${u.share}%</text></svg>${extra}</div>`;
+  }).join('');
+
+  // copy buttons
+  document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', () => {
+    const txt = [...b.parentNode.childNodes].filter(n => n !== b).map(n => n.textContent).join('').trim();
+    navigator.clipboard.writeText(txt).then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1400); });
+  }));
+
+  // reveal on scroll
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }), {threshold:.12});
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+})();
+</script>
+</body>
+</html>
